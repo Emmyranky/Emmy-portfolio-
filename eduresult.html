@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EduResult | Emmanuel Ugwuneji</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; color: var(--muted); font-weight: 400; font-size: 0.9rem; padding: 0 0.5rem 0.6rem 0; }
+  td { padding: 0.35rem 0.5rem 0.35rem 0; }
+  td.num input { max-width: 6rem; }
+  td.out { font-family: "JetBrains Mono", monospace; }
+  .actions { display: flex; gap: 0.7rem; margin: 1rem 0 0; flex-wrap: wrap; }
+  .summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1rem; margin-top: 1.5rem; }
+  .stat b { display: block; font-size: 2rem; letter-spacing: -0.02em; color: var(--accent); }
+  .stat span { color: var(--muted); font-size: 0.9rem; }
+  .x { background: transparent; color: var(--bad); padding: 0.2rem 0.6rem; border: 1px solid var(--line); }
+  @media (max-width: 640px) { td.out { font-size: 0.85rem; } }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <a class="back" href="index.html#work">Back to portfolio</a>
+  <h1>EduResult</h1>
+  <p class="lede">Enter your courses, units and scores. EduResult grades each one and works out your semester GPA on the 5.0 scale.</p>
+
+  <div class="panel">
+    <table>
+      <thead>
+        <tr><th>Course</th><th>Units</th><th>Score</th><th>Grade</th><th>Points</th><th></th></tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div class="actions">
+      <button id="add">Add course</button>
+      <button class="ghost" id="reset">Reset</button>
+    </div>
+
+    <div class="summary" aria-live="polite">
+      <div class="stat"><b id="gpa">0.00</b><span>GPA</span></div>
+      <div class="stat"><b id="units">0</b><span>Total units</span></div>
+      <div class="stat"><b id="cls" style="font-size:1.2rem;line-height:2.4rem">-</b><span>Class</span></div>
+    </div>
+  </div>
+
+  <p class="note">Grading used: A 70-100 (5), B 60-69 (4), C 50-59 (3), D 45-49 (2), E 40-44 (1), F below 40 (0). Sample courses are placeholders; edit them freely.</p>
+</main>
+
+<script>
+  const start = [
+    { code: "CSC 301", units: 3, score: 72 },
+    { code: "CSC 305", units: 3, score: 65 },
+    { code: "MTH 311", units: 2, score: 58 },
+    { code: "STA 321", units: 3, score: 81 }
+  ];
+  let courses = JSON.parse(JSON.stringify(start));
+  const $ = id => document.getElementById(id);
+
+  function grade(s) {
+    if (s >= 70) return ["A", 5];
+    if (s >= 60) return ["B", 4];
+    if (s >= 50) return ["C", 3];
+    if (s >= 45) return ["D", 2];
+    if (s >= 40) return ["E", 1];
+    return ["F", 0];
+  }
+  function classOf(g) {
+    if (g >= 4.5) return "First Class";
+    if (g >= 3.5) return "Second Class Upper";
+    if (g >= 2.4) return "Second Class Lower";
+    if (g >= 1.5) return "Third Class";
+    return "Pass / Below";
+  }
+
+  function render() {
+    $("rows").innerHTML = courses.map((c, i) => {
+      const [g, p] = grade(c.score);
+      return `<tr>
+        <td><input aria-label="Course code" data-i="${i}" data-k="code" value="${c.code}"></td>
+        <td class="num"><input aria-label="Units" type="number" min="1" max="6" data-i="${i}" data-k="units" value="${c.units}"></td>
+        <td class="num"><input aria-label="Score" type="number" min="0" max="100" data-i="${i}" data-k="score" value="${c.score}"></td>
+        <td class="out">${g}</td>
+        <td class="out">${p * c.units}</td>
+        <td><button class="x" data-del="${i}" aria-label="Remove course">Remove</button></td>
+      </tr>`;
+    }).join("");
+    summarize();
+  }
+
+  function summarize() {
+    let u = 0, pts = 0;
+    courses.forEach(c => { u += c.units; pts += grade(c.score)[1] * c.units; });
+    const gpa = u ? pts / u : 0;
+    $("gpa").textContent = gpa.toFixed(2);
+    $("units").textContent = u;
+    $("cls").textContent = u ? classOf(gpa) : "-";
+  }
+
+  $("rows").addEventListener("input", e => {
+    const t = e.target, i = t.dataset.i;
+    if (i === undefined) return;
+    courses[i][t.dataset.k] = t.dataset.k === "code" ? t.value : Math.max(0, +t.value || 0);
+    // Update grade/points cells without rebuilding inputs (keeps focus)
+    const row = t.closest("tr"), [g, p] = grade(courses[i].score);
+    row.children[3].textContent = g;
+    row.children[4].textContent = p * courses[i].units;
+    summarize();
+  });
+  $("rows").addEventListener("click", e => {
+    const d = e.target.dataset.del;
+    if (d === undefined) return;
+    courses.splice(+d, 1);
+    render();
+  });
+  $("add").onclick = () => { courses.push({ code: "NEW 101", units: 2, score: 50 }); render(); };
+  $("reset").onclick = () => { courses = JSON.parse(JSON.stringify(start)); render(); };
+  render();
+</script>
+</body>
+</html>

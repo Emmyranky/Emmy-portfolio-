@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LodgeFind | Emmanuel Ugwuneji</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+  .results { display: grid; gap: 1rem; }
+  .lodge { display: grid; grid-template-columns: 1fr auto; gap: 1rem; align-items: center; }
+  .lodge h3 { font-size: 1.15rem; }
+  .meta { color: var(--muted); font-size: 0.92rem; margin-top: 0.2rem; }
+  .price { font-weight: 800; font-size: 1.25rem; color: var(--accent); text-align: right; }
+  .price small { display: block; color: var(--muted); font-weight: 400; font-size: 0.8rem; }
+  .chips { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-top: 0.6rem; }
+  .chip { border: 1px solid var(--line); border-radius: 999px; padding: 0.1rem 0.65rem; font-size: 0.82rem; color: var(--muted); }
+  .saved { border-color: var(--accent); }
+  .count { color: var(--muted); margin-bottom: 1rem; }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <a class="back" href="index.html#work">Back to portfolio</a>
+  <h1>LodgeFind</h1>
+  <p class="lede">Tell it your budget and how far you can walk, and it ranks lodges near campus. This is a small demo with sample listings.</p>
+
+  <div class="panel filters">
+    <label>Max rent per year (₦)
+      <input id="budget" type="number" value="250000" step="10000" min="0">
+    </label>
+    <label>Max walk to campus (minutes)
+      <input id="walk" type="number" value="20" min="1">
+    </label>
+    <label>Room type
+      <select id="type">
+        <option value="any">Any</option>
+        <option>Single room</option>
+        <option>Self-contain</option>
+        <option>Shared room</option>
+      </select>
+    </label>
+    <label>Must have
+      <select id="need">
+        <option value="any">Nothing in particular</option>
+        <option>Water</option>
+        <option>Light</option>
+        <option>Security</option>
+        <option>Wi-Fi</option>
+      </select>
+    </label>
+  </div>
+
+  <p class="count" id="count" aria-live="polite"></p>
+  <div class="results" id="results"></div>
+
+  <p class="note">Sample data only. Names, prices and distances are made up for the demo.</p>
+</main>
+
+<script>
+  const lodges = [
+    { name: "Peace Court", type: "Self-contain", rent: 320000, walk: 8,  tags: ["Water","Light","Security","Wi-Fi"] },
+    { name: "Grace Lodge", type: "Single room", rent: 180000, walk: 15, tags: ["Water","Light"] },
+    { name: "Hilltop Hostel", type: "Shared room", rent: 90000, walk: 25, tags: ["Water","Security"] },
+    { name: "Royal Palm Annex", type: "Self-contain", rent: 250000, walk: 12, tags: ["Water","Light","Security"] },
+    { name: "Unity Lodge", type: "Single room", rent: 150000, walk: 5, tags: ["Light","Security"] },
+    { name: "Bluegate Apartments", type: "Self-contain", rent: 400000, walk: 18, tags: ["Water","Light","Security","Wi-Fi"] },
+    { name: "Campus View", type: "Shared room", rent: 110000, walk: 10, tags: ["Water","Light","Wi-Fi"] },
+    { name: "Evergreen Lodge", type: "Single room", rent: 210000, walk: 22, tags: ["Water","Light","Security"] }
+  ];
+  const saved = new Set();
+  const $ = id => document.getElementById(id);
+  const naira = n => "₦" + n.toLocaleString("en-NG");
+
+  function score(l, budget, walk) {
+    // Closer and cheaper scores higher
+    return (1 - l.rent / Math.max(budget, 1)) * 50 + (1 - l.walk / Math.max(walk, 1)) * 50;
+  }
+
+  function render() {
+    const budget = +$("budget").value, walk = +$("walk").value;
+    const type = $("type").value, need = $("need").value;
+    const list = lodges
+      .filter(l => l.rent <= budget && l.walk <= walk)
+      .filter(l => type === "any" || l.type === type)
+      .filter(l => need === "any" || l.tags.includes(need))
+      .sort((a, b) => score(b, budget, walk) - score(a, budget, walk));
+
+    $("count").textContent = list.length
+      ? list.length + (list.length === 1 ? " lodge matches" : " lodges match") + ". Best matches first."
+      : "No lodge matches. Try raising your budget or walking time.";
+
+    $("results").innerHTML = list.map(l => `
+      <article class="panel lodge ${saved.has(l.name) ? "saved" : ""}">
+        <div>
+          <h3>${l.name}</h3>
+          <p class="meta">${l.type} &middot; ${l.walk} min walk to campus</p>
+          <div class="chips">${l.tags.map(t => `<span class="chip">${t}</span>`).join("")}</div>
+          <button class="ghost" style="margin-top:0.8rem" data-name="${l.name}">${saved.has(l.name) ? "Saved" : "Save"}</button>
+        </div>
+        <div class="price">${naira(l.rent)}<small>per year</small></div>
+      </article>`).join("");
+  }
+
+  document.addEventListener("input", e => { if (e.target.closest(".filters")) render(); });
+  $("results").addEventListener("click", e => {
+    const b = e.target.closest("button[data-name]");
+    if (!b) return;
+    const n = b.dataset.name;
+    saved.has(n) ? saved.delete(n) : saved.add(n);
+    render();
+  });
+  render();
+</script>
+</body>
+</html>

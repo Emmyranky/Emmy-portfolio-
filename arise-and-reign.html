@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Arise and Reign Run-Sheet | Emmanuel Ugwuneji</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .add { display: grid; grid-template-columns: 1fr 7rem 1fr auto; gap: 0.7rem; align-items: end; margin-bottom: 1.5rem; }
+  @media (max-width: 720px) { .add { grid-template-columns: 1fr 1fr; } .add button { grid-column: span 2; } }
+  .cue { display: grid; grid-template-columns: auto 1fr auto auto; gap: 1rem; align-items: center; padding: 0.9rem 0; border-top: 1px solid var(--line); }
+  .cue:last-child { border-bottom: 1px solid var(--line); }
+  .cue.done { opacity: 0.5; }
+  .cue.done .title { text-decoration: line-through; }
+  .cue.now { border-left: 4px solid var(--accent); padding-left: 0.8rem; }
+  .title { font-weight: 600; }
+  .sound { color: var(--muted); font-size: 0.92rem; }
+  .dur { font-family: "JetBrains Mono", monospace; color: var(--accent); }
+  .x { background: transparent; color: var(--bad); border: 1px solid var(--line); padding: 0.2rem 0.6rem; }
+  .total { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.2rem; }
+  .total b { color: var(--accent); }
+  .timer { font-family: "JetBrains Mono", monospace; font-size: 2.6rem; color: var(--accent); }
+  input[type=checkbox] { width: 1.3rem; height: 1.3rem; accent-color: var(--accent); }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <a class="back" href="index.html#work">Back to portfolio</a>
+  <h1>Arise and Reign: run-sheet</h1>
+  <p class="lede">The planning tool I use to run a stage production. List each scene with its sound cue, tick them off as you go, and watch the total running time.</p>
+
+  <div class="panel">
+    <form class="add" id="form">
+      <label>Scene
+        <input id="scene" required placeholder="e.g. Opening scene">
+      </label>
+      <label>Minutes
+        <input id="mins" type="number" min="1" value="5" required>
+      </label>
+      <label>Sound cue
+        <input id="cue" placeholder="e.g. Fade in music">
+      </label>
+      <button type="submit">Add</button>
+    </form>
+
+    <div class="total">
+      <span>Total running time: <b id="total">0 min</b></span>
+      <span>Done: <b id="done">0/0</b></span>
+    </div>
+
+    <div id="list"></div>
+
+    <div style="margin-top:1.5rem;display:flex;gap:1rem;align-items:center;flex-wrap:wrap">
+      <span class="timer" id="clock" aria-live="off">00:00</span>
+      <button id="start">Start rehearsal clock</button>
+      <button class="ghost" id="stop">Stop</button>
+      <button class="ghost" id="clear">Clear all</button>
+    </div>
+  </div>
+
+  <p class="note">These are placeholder scenes for the demo. Replace them with your own. Nothing is saved when you close the page.</p>
+</main>
+
+<script>
+  let scenes = [
+    { name: "Opening", mins: 4, cue: "Intro music, fade under dialogue", done: false },
+    { name: "Scene 1", mins: 6, cue: "Ambient background", done: false },
+    { name: "Scene 2", mins: 7, cue: "Mic check on lead cast", done: false },
+    { name: "Closing", mins: 5, cue: "Music swell, house lights up", done: false }
+  ];
+  const $ = id => document.getElementById(id);
+
+  function render() {
+    const firstOpen = scenes.findIndex(s => !s.done);
+    $("list").innerHTML = scenes.map((s, i) => `
+      <div class="cue ${s.done ? "done" : ""} ${i === firstOpen ? "now" : ""}">
+        <input type="checkbox" aria-label="Mark ${s.name} done" data-i="${i}" ${s.done ? "checked" : ""}>
+        <div><div class="title">${s.name}</div><div class="sound">${s.cue || "No cue"}</div></div>
+        <span class="dur">${s.mins} min</span>
+        <button class="x" data-del="${i}" aria-label="Remove ${s.name}">Remove</button>
+      </div>`).join("") || `<p class="muted">No scenes yet. Add your first one above.</p>`;
+    $("total").textContent = scenes.reduce((a, s) => a + s.mins, 0) + " min";
+    $("done").textContent = scenes.filter(s => s.done).length + "/" + scenes.length;
+  }
+
+  $("form").addEventListener("submit", e => {
+    e.preventDefault();
+    scenes.push({ name: $("scene").value.trim(), mins: Math.max(1, +$("mins").value || 1), cue: $("cue").value.trim(), done: false });
+    $("scene").value = ""; $("cue").value = "";
+    render();
+  });
+  $("list").addEventListener("change", e => {
+    if (e.target.dataset.i !== undefined) { scenes[e.target.dataset.i].done = e.target.checked; render(); }
+  });
+  $("list").addEventListener("click", e => {
+    if (e.target.dataset.del !== undefined) { scenes.splice(+e.target.dataset.del, 1); render(); }
+  });
+  $("clear").onclick = () => { scenes = []; render(); };
+
+  // Rehearsal clock
+  let t = 0, iv = null;
+  const fmt = n => String(n).padStart(2, "0");
+  const show = () => $("clock").textContent = fmt(Math.floor(t / 60)) + ":" + fmt(t % 60);
+  $("start").onclick = () => { if (iv) return; iv = setInterval(() => { t++; show(); }, 1000); };
+  $("stop").onclick = () => { clearInterval(iv); iv = null; t = 0; show(); };
+
+  render();
+</script>
+</body>
+</html>

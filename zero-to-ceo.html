@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Zero to CEO | Emmanuel Ugwuneji</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+  .stat b { display: block; font-size: 1.7rem; letter-spacing: -0.02em; color: var(--accent); }
+  .stat span { color: var(--muted); font-size: 0.88rem; }
+  .choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 1rem; }
+  .choice { text-align: left; background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 1rem; padding: 1rem 1.1rem; }
+  .choice:hover { border-color: var(--accent); filter: none; }
+  .choice strong { display: block; margin-bottom: 0.2rem; }
+  .choice small { color: var(--muted); display: block; font-weight: 400; }
+  .choice:disabled { opacity: 0.45; cursor: not-allowed; }
+  .log { margin-top: 1.5rem; display: grid; gap: 0.5rem; }
+  .log p { border-left: 3px solid var(--line); padding-left: 0.8rem; color: var(--muted); font-size: 0.95rem; }
+  .log p.good { border-color: var(--good); }
+  .log p.bad { border-color: var(--bad); }
+  .progress { height: 6px; background: var(--line); border-radius: 99px; overflow: hidden; margin-bottom: 1.5rem; }
+  .progress i { display: block; height: 100%; background: var(--accent); width: 0; transition: width 0.3s; }
+  .end h2 { font-size: 1.8rem; color: var(--accent); }
+  .end p { margin: 0.6rem 0 1.2rem; color: var(--muted); }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <a class="back" href="index.html#work">Back to portfolio</a>
+  <h1>Zero to CEO</h1>
+  <p class="lede">You have ₦500,000 and twelve months. Pick a business, make one decision a month, and try to end the year with more than you started.</p>
+
+  <div id="app"></div>
+  <p class="note">A small playable demo. Numbers are simplified for fun.</p>
+</main>
+
+<script>
+  const businesses = {
+    food:   { name: "Food delivery",    spend: 3500, blurb: "High volume, thin margins." },
+    fashion:{ name: "Tailoring & fashion", spend: 9000, blurb: "Fewer customers, bigger orders." },
+    tutor:  { name: "Tech tutoring",    spend: 6000, blurb: "Low costs, reputation matters most." }
+  };
+  const ACTIONS = [
+    { id: "ads",     title: "Run ads",           cost: 60000,  desc: "Costs ₦60,000. Brings in new customers." },
+    { id: "product", title: "Improve product",   cost: 80000,  desc: "Costs ₦80,000. Raises reputation." },
+    { id: "hire",    title: "Hire a staff",      cost: 100000, desc: "Costs ₦100,000 + ₦40,000 salary each month. Serve more people." },
+    { id: "support", title: "Care for customers",cost: 30000,  desc: "Costs ₦30,000. Small reputation boost, keeps customers." },
+    { id: "save",    title: "Save this month",   cost: 0,      desc: "Costs nothing. No growth, but you keep your cash." }
+  ];
+  const EVENTS = [
+    { text: "Fuel price went up. Your costs rose by ₦40,000.", cash: -40000, kind: "bad" },
+    { text: "A post about you went viral. 15 new customers!", cust: 15, kind: "good" },
+    { text: "A competitor opened nearby. You lost 8 customers.", cust: -8, kind: "bad" },
+    { text: "A long power outage cut your sales. You lost ₦35,000.", cash: -35000, kind: "bad" },
+    { text: "A happy customer referred a friend group. +10 customers.", cust: 10, kind: "good" },
+    { text: "A small grant landed. You received ₦50,000.", cash: 50000, kind: "good" }
+  ];
+  const $app = document.getElementById("app");
+  const naira = n => "₦" + Math.round(n).toLocaleString("en-NG");
+  const rand = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a;
+  let s;
+
+  function pickBusiness() {
+    $app.innerHTML = `<h2>Choose your business</h2><div class="choices">` +
+      Object.entries(businesses).map(([k, b]) =>
+        `<button class="choice" data-biz="${k}"><strong>${b.name}</strong><small>${b.blurb}</small></button>`).join("") + `</div>`;
+  }
+
+  function begin(k) {
+    s = { biz: businesses[k], month: 1, cash: 500000, cust: 10, rep: 50, staff: 0, log: [], over: null };
+    draw();
+  }
+
+  function draw() {
+    if (s.over) return drawEnd();
+    const capacity = 25 + s.staff * 25;
+    $app.innerHTML = `
+      <div class="progress" aria-hidden="true"><i style="width:${((s.month - 1) / 12) * 100}%"></i></div>
+      <div class="panel stats">
+        <div class="stat"><b>${s.month}/12</b><span>Month</span></div>
+        <div class="stat"><b>${naira(s.cash)}</b><span>Cash</span></div>
+        <div class="stat"><b>${s.cust}</b><span>Customers</span></div>
+        <div class="stat"><b>${s.rep}</b><span>Reputation</span></div>
+        <div class="stat"><b>${capacity}</b><span>Capacity</span></div>
+      </div>
+      <h2>Month ${s.month}: what's your move?</h2>
+      <div class="choices">
+        ${ACTIONS.map(a => `<button class="choice" data-act="${a.id}" ${a.cost > s.cash ? "disabled" : ""}>
+          <strong>${a.title}</strong><small>${a.desc}</small></button>`).join("")}
+      </div>
+      <div class="log" aria-live="polite">${s.log.slice(-6).reverse().map(l => `<p class="${l.kind}">${l.text}</p>`).join("")}</div>`;
+  }
+
+  function play(id) {
+    const a = ACTIONS.find(x => x.id === id);
+    const notes = [];
+    s.cash -= a.cost;
+
+    if (id === "ads")     { const n = rand(8, 18); s.cust += n; notes.push(`Ads brought ${n} new customers.`); }
+    if (id === "product") { s.rep = Math.min(100, s.rep + 8); s.cust += rand(2, 5); notes.push("Better product. Reputation went up."); }
+    if (id === "hire")    { s.staff++; notes.push("You hired help. Capacity grew."); }
+    if (id === "support") { s.rep = Math.min(100, s.rep + 4); notes.push("Customers feel looked after."); }
+    if (id === "save")    { notes.push("You held back and saved."); }
+
+    // Monthly trading
+    const capacity = 25 + s.staff * 25;
+    const served = Math.min(s.cust, capacity);
+    const revenue = served * s.biz.spend;
+    const costs = 50000 + s.staff * 40000;
+    s.cash += revenue - costs;
+    notes.push(`Sales ${naira(revenue)}, running costs ${naira(costs)}.`);
+    if (s.cust > capacity) notes.push(`${s.cust - capacity} customers couldn't be served. Hire help.`);
+
+    // Reputation drives growth or churn
+    const drift = Math.round(s.cust * (s.rep - 50) / 200);
+    s.cust = Math.max(0, s.cust + drift);
+
+    // Random event
+    if (Math.random() < 0.4) {
+      const e = EVENTS[rand(0, EVENTS.length - 1)];
+      if (e.cash) s.cash += e.cash;
+      if (e.cust) s.cust = Math.max(0, s.cust + e.cust);
+      s.log.push({ text: `Month ${s.month}: ${e.text}`, kind: e.kind });
+    }
+
+    s.log.push({ text: `Month ${s.month}: ${notes.join(" ")}`, kind: revenue - costs - a.cost >= 0 ? "good" : "" });
+
+    if (s.cash < 0) { s.over = "broke"; return draw(); }
+    if (s.month === 12) { s.over = "done"; return draw(); }
+    s.month++;
+    draw();
+  }
+
+  function drawEnd() {
+    let title, text;
+    if (s.over === "broke") {
+      title = "Out of cash";
+      text = `Your money ran out in month ${s.month}. Tip: keep enough cash to cover your monthly costs before you grow.`;
+    } else if (s.cash >= 2000000) {
+      title = "CEO"; text = "You ended with " + naira(s.cash) + ". You took ₦500,000 and built a real company.";
+    } else if (s.cash >= 1000000) {
+      title = "Founder"; text = "You ended with " + naira(s.cash) + ". A solid year with money to grow on.";
+    } else if (s.cash >= 500000) {
+      title = "Survivor"; text = "You ended with " + naira(s.cash) + ". You held on, and the next year can go bigger.";
+    } else {
+      title = "Learning year"; text = "You ended with " + naira(s.cash) + ", less than you started with. Try again with a different plan.";
+    }
+    $app.innerHTML = `<div class="panel end"><h2>${title}</h2><p>${text}</p><button id="again">Play again</button></div>`;
+  }
+
+  $app.addEventListener("click", e => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    if (b.dataset.biz) begin(b.dataset.biz);
+    else if (b.dataset.act) play(b.dataset.act);
+    else if (b.id === "again") pickBusiness();
+  });
+  pickBusiness();
+</script>
+</body>
+</html>
